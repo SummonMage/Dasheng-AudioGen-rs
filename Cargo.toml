@@ -1,0 +1,16 @@
+[package]
+name = "dasheng-audiogen"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+candle-core = "0.9.2"
+candle-nn = "0.9.2"
+candle-transformers = "0.9.2"
+clap = { version = "4", features = ["derive"] }
+hound = "3.5"
+mage-inference = { path = "../MAGE-Inference-rs" }
+rustfft = "6"
+serde_json = "1"
+tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
