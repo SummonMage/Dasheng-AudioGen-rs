@@ -795,6 +795,7 @@ checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 [[package]]
 name = "mage-inference"
 version = "0.1.0"
+source = "git+https://github.com/SummonMage/MAGE-Inference-rs.git?rev=c17547da3c669f8d50b953ffc1a8136156ae88ba#c17547da3c669f8d50b953ffc1a8136156ae88ba"
 dependencies = [
  "half",
 ]
