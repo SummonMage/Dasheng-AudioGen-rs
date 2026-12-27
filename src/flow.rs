@@ -2,10 +2,9 @@
 use anyhow::{Result, ensure};
 use candle_core::{D, Tensor};
 use candle_nn::{
-    Conv1dConfig, Linear, Module, VarBuilder, conv1d, layer_norm, linear, linear_no_bias,
-    ops::softmax_last_dim, rotary_emb::rope,
+    Conv1dConfig, Module, VarBuilder, conv1d, layer_norm, rotary_emb::rope,
 };
-use mage_inference::candle09::Linear as Projection;
+use mage_inference::candle09::{self, Linear as Projection, dense as linear, dense_no_bias as linear_no_bias};
 use std::collections::HashMap;
 
 // Pack each frozen attention/MLP weight once per sample. Dense execution
@@ -71,8 +70,7 @@ fn heads(x: &Tensor, count: usize) -> candle_core::Result<Tensor> {
 
 fn attend(q: Tensor, k: Tensor, v: Tensor) -> candle_core::Result<Tensor> {
     let dim = q.dim(3)?;
-    let scores = (q.matmul(&k.t()?)? / (dim as f64).sqrt())?;
-    softmax_last_dim(&scores)?.matmul(&v)?.transpose(1, 2)?.flatten_from(2)
+    candle09::attention(&q, &k, &v, (dim as f64).sqrt().recip(), None, false)?.transpose(1, 2)?.flatten_from(2)
 }
 
 fn attention(x: &Tensor, context: Option<&Tensor>, count: usize, vb: VarBuilder, layers: &mut Projections) -> Result<Tensor> {
@@ -126,7 +124,7 @@ impl Flow {
         let weight = attn.get((3 * c, c), "in_proj_weight")?;
         let bias = attn.get(3 * c, "in_proj_bias")?;
         let project = |x: &Tensor, idx: usize| -> Result<Tensor> {
-            let layer = Linear::new(weight.narrow(0, idx * c, c)?, Some(bias.narrow(0, idx * c, c)?));
+            let layer = Projection::dense(weight.narrow(0, idx * c, c)?, Some(bias.narrow(0, idx * c, c)?));
             Ok(heads(&layer.forward(x)?, self.adapter_heads)?)
         };
         let h = attend(project(&content, 0)?, project(&prefix, 1)?, project(&prefix, 2)?)?;

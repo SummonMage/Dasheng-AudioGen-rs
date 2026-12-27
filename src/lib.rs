@@ -8,7 +8,10 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use candle_core::{DType, Device, Tensor};
+use candle_core::{DType, Tensor};
+#[cfg(test)]
+use candle_core::Device;
+use mage_inference::candle09::device;
 use candle_nn::VarBuilder;
 use candle_transformers::models::t5::{Config, T5EncoderModel};
 use serde_json::Value;
@@ -28,7 +31,7 @@ fn dimension(cfg: &Value, key: &str) -> Result<usize> {
 fn model(dir: &Path) -> Result<VarBuilder<'static>> {
     let file = dir.join("model.safetensors");
     // SAFETY: inference requires immutable checkpoint files for the duration of the run.
-    unsafe { VarBuilder::from_mmaped_safetensors(&[&file], DType::F32, &Device::Cpu) }
+    unsafe { VarBuilder::from_mmaped_safetensors(&[&file], DType::F32, &device()?) }
         .with_context(|| file.display().to_string())
 }
 
@@ -60,7 +63,7 @@ fn encode(dir: &Path, prompt: &str, limit: usize, width: usize) -> Result<Tensor
     };
     let ids = tokenizer.encode(caption, true).map_err(anyhow::Error::from_boxed)?;
     ensure!(!ids.is_empty(), "tokenizer returned no input");
-    let ids = Tensor::new(ids.get_ids(), &Device::Cpu)?.unsqueeze(0)?;
+    let ids = Tensor::new(ids.get_ids(), &device()?)?.unsqueeze(0)?;
     let mut encoder = T5EncoderModel::load(model(dir)?, &cfg)?;
     Ok(encoder.forward(&ids)?)
 }
