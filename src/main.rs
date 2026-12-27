@@ -20,6 +20,7 @@ struct Args {
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    let _session = mage_inference::runtime::Session::enter().map_err(anyhow::Error::msg)?;
     let pcm = dasheng_audiogen::generate(&args.weights, &args.prompt, args.seed)?;
     ensure!(!pcm.is_empty() && pcm.iter().all(|s| s.is_finite()), "invalid audio samples");
     let spec = WavSpec {
