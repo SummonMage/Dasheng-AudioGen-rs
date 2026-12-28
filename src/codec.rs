@@ -1,6 +1,7 @@
 use anyhow::{Result, ensure};
 use candle_core::Tensor;
-use candle_nn::{Conv1dConfig, Module, VarBuilder, conv1d, layer_norm, linear};
+use candle_nn::{Conv1dConfig, Module, VarBuilder, conv1d, layer_norm};
+use mage_inference::candle09::{dense as linear, matmul};
 use rustfft::{FftPlanner, num_complex::Complex32};
 
 /// Vocos "same" padding: normalized overlap-add with a periodic Hann window.
@@ -51,7 +52,7 @@ impl Decoder {
         ensure!(batch == 1);
         // ConvTranspose1d with stride == kernel size has no overlapping taps.
         let taps = vb.get((d, d, 2), "upsampler.weight")?.reshape((d, 2 * d))?;
-        let up = latent.reshape((frames, d))?.matmul(&taps)?
+        let up = matmul(&latent.reshape((frames, d))?, &taps)?
             .reshape((1, frames, d, 2))?.transpose(2, 3)?
             .reshape((1, frames * 2, d))?.broadcast_add(&vb.get(d, "upsampler.bias")?)?;
         let backbone = vb.pp("decoder.backbone");
